@@ -472,7 +472,7 @@ const T = {
     heroTitle: "Find the major that fits who you are",
     heroLead: "Enter your school grades, take a 5-minute personality test, and get AI-explained major suggestions. Then explore every major, what you study, and who hires graduates.",
     how1: "Enter your grades", how2: "Take the RIASEC interest test", how3: "Get suggestions you can question",
-    signTitle: "Sign in", signNote: "Saved only in this browser. The demo student is fictional.", signNoteCloud: "Saved to your Claude account, on any device. Only you can see it. The demo student is fictional.", saveCloud: "Saved to your Claude account", saveLocal: "Saved in this browser only",
+    signTitle: "Sign in", signNote: "Saved only in this browser. The demo student is fictional.", signNoteCloud: "Saved to your Claude account, on any device. Only you can see it. The demo student is fictional.", saveCloud: "Saved to your Claude account", saveLocal: "Saved in this browser only", fileSave: "Save my data to a file", fileLoad: "Load my file", fileHint: "Use it to continue on another device.", fileSaved: "File saved", fileLoaded: "Your data is back", fileBad: "This file can't be read",
     name: "Full name", email: "Email", signIn: "Sign in", demo: "Use demo student (fictional)", browseOnly: "Browse majors without signing in",
     hello: n => `Hello, ${n}`, journeyLead: "Three steps. You can redo any of them.",
     s1: "School grades", s2: "Interest test", s3: "My suggestions", done: "Done", todo: "To do", locked: "Finish steps 1 and 2",
@@ -527,7 +527,7 @@ const T = {
     heroTitle: "Trouve la filière qui te ressemble",
     heroLead: "Saisis tes notes, fais un test de personnalité de 5 minutes et reçois des suggestions de filières expliquées par l'IA. Explore ensuite chaque filière, ce qu'on y étudie et qui recrute les diplômés.",
     how1: "Saisis tes notes", how2: "Passe le test d'intérêts RIASEC", how3: "Reçois des suggestions à discuter",
-    signTitle: "Connexion", signNote: "Enregistré seulement dans ce navigateur. L'élève démo est fictif.", signNoteCloud: "Enregistré sur ton compte Claude, sur tous tes appareils. Toi seul peux le voir. L'élève démo est fictif.", saveCloud: "Enregistré sur ton compte Claude", saveLocal: "Enregistré dans ce navigateur seulement",
+    signTitle: "Connexion", signNote: "Enregistré seulement dans ce navigateur. L'élève démo est fictif.", signNoteCloud: "Enregistré sur ton compte Claude, sur tous tes appareils. Toi seul peux le voir. L'élève démo est fictif.", saveCloud: "Enregistré sur ton compte Claude", saveLocal: "Enregistré dans ce navigateur seulement", fileSave: "Enregistrer mes données dans un fichier", fileLoad: "Charger mon fichier", fileHint: "Pour continuer sur un autre appareil.", fileSaved: "Fichier enregistré", fileLoaded: "Tes données sont de retour", fileBad: "Ce fichier ne peut pas être lu",
     name: "Nom complet", email: "E-mail", signIn: "Se connecter", demo: "Utiliser l'élève démo (fictif)", browseOnly: "Explorer les filières sans connexion",
     hello: n => `Bonjour, ${n}`, journeyLead: "Trois étapes. Tu peux refaire chacune d'elles.",
     s1: "Notes scolaires", s2: "Test d'intérêts", s3: "Mes suggestions", done: "Terminé", todo: "À faire", locked: "Termine les étapes 1 et 2",
@@ -1678,7 +1678,8 @@ function loadData() {
   const d = S.user ? store.get("data." + S.user.email.toLowerCase(), {}) : {};
   S.scale = d.scale || 20; S.grades = d.grades || null; S.tests = d.tests || {}; S.paper = d.paper || null; S.testMode = d.testMode || "online";
   S.answers = Array.isArray(d.answers) && d.answers.length === QUESTIONS.length ? d.answers : Array(QUESTIONS.length).fill(0);
-  S.ai = d.ai && Array.isArray(d.ai.recs) ? d.ai : null; S.aiKey = S.ai ? d.aiKey || null : null; S.aiState = S.ai ? "done" : "idle";
+  const okIds = new Set(MAJORS.map(m => m.id)), okRecs = d.ai && Array.isArray(d.ai.recs) ? d.ai.recs.filter(x => x && okIds.has(x.id)) : [];
+  S.ai = okRecs.length ? { summary: String(d.ai.summary || ""), recs: okRecs, q: String(d.ai.q || "") } : null; S.aiKey = S.ai ? d.aiKey || null : null; S.aiState = S.ai ? "done" : "idle";
 }
 function saveData() { if (S.user) store.set("data." + S.user.email.toLowerCase(), { scale: S.scale, grades: S.grades, answers: S.answers, paper: S.paper, testMode: S.testMode, tests: S.tests, ai: S.aiState === "done" ? S.ai : null, aiKey: S.aiState === "done" ? S.aiKey : null }); }
 loadData();
@@ -1900,7 +1901,7 @@ function viewLogin() {
       h("button", { class: "linkbtn", type: "button", onclick: () => { S.authMode = signup ? "login" : "signup"; S.authErr = null; render(); } }, signup ? t("logIn") : t("createAcc"))),
     h("div", { class: "or small muted" }, h("span", {}, t("or"))),
     h("button", { class: "btn", type: "button", onclick: () => { const d = { scale: DEMO.scale, grades: { ...DEMO.grades }, answers: Array(QUESTIONS.length).fill(0), paper: null, testMode: "online" }; store.set("data." + DEMO.email, d); signIn(DEMO.name, DEMO.email); } }, t("demo")),
-    h("p", { class: "small muted" }, t(CLOUD.on ? "signNoteCloud" : "signNote")));
+    h("p", { class: "small muted" }, t(CLOUD.on ? "signNoteCloud" : "signNote")), fileTools(false));
   return h("section", { class: "login" },
     h("div", { class: "stack" },
       h("span", { class: "eyebrow" }, t("heroEyebrow")),
@@ -2063,6 +2064,46 @@ function viewGrades() {
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", onclick: () => { S.grades = collect(); saveData(); S.upG = { state: "idle" }; S.step = testDone() ? 3 : 2; render(); window.scrollTo(0, 0); toast(t("saved")); } }, t("saveNext")),
       h("button", { class: "btn ghost", type: "button", onclick: () => { const f = S.scale / 20; S.grades = Object.fromEntries(Object.entries(DEMO.grades).map(([k, v]) => [k, v * f])); saveData(); render(); } }, t("fillSample"))));
+}
+
+/* ---------------- my data as a file (works for every visitor) ---------------- */
+async function saveMyFile(btn) {
+  if (!S.user) return;
+  const em = S.user.email.toLowerCase(), acc = accounts()[em];
+  const body = { app: "boussole", v: 1, name: S.user.name, email: em, pw: acc ? acc.pw : null, data: store.get("data." + em, {}) };
+  const blob = new Blob([JSON.stringify(body, null, 1)], { type: "application/json" });
+  const name = "boussole-" + (S.user.name || "student").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 30) + ".json";
+  const label = btn.textContent; btn.disabled = true;
+  try {
+    const dl = await window.claude?.use?.("downloads").catch(() => null);
+    if (dl) await dl.save({ filename: name, data: blob });
+    else { const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+    toast(t("fileSaved"));
+  } catch (err) { if (err?.code !== "declined") { console.warn("save file", err); toast(t("dlFail")); } }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+async function loadMyFile(file) {
+  try {
+    if (!file || file.size > 300000) throw new Error("size");
+    const x = JSON.parse(await file.text());
+    const em = String(x?.email || "").trim().toLowerCase();
+    if (x?.app !== "boussole" || !em || em.length > 200 || typeof x.data !== "object" || !x.data) throw new Error("shape");
+    const name = String(x.name || "Student").slice(0, 80);
+    if (em !== TEAM.email && em !== DEMO.email && typeof x.pw === "string") {
+      const acc = accounts(); acc[em] = { name, pw: x.pw.slice(0, 128) }; store.set("accounts", acc);
+    }
+    const d = x.data, keep = {};
+    for (const k of ["scale", "grades", "answers", "paper", "testMode", "tests", "ai", "aiKey"]) if (k in d) keep[k] = d[k];
+    store.set("data." + em, keep);
+    S.authErr = null; signIn(name, em); toast(t("fileLoaded"));
+  } catch (err) { console.warn("load file", err); toast(t("fileBad")); }
+}
+function fileTools(signedIn) {
+  const inp = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: e => { loadMyFile(e.target.files[0]); e.target.value = ""; } });
+  return h("p", { class: "small muted filetools", style: "display:flex;gap:12px;flex-wrap:wrap;align-items:center" },
+    signedIn ? h("button", { class: "linkbtn", type: "button", onclick: e => saveMyFile(e.currentTarget) }, "⬇ " + t("fileSave")) : null,
+    h("button", { class: "linkbtn", type: "button", onclick: () => inp.click() }, "⬆ " + t("fileLoad")),
+    h("span", {}, t("fileHint")), inp);
 }
 
 async function downloadTest(btn) {
@@ -2508,7 +2549,7 @@ function render() {
   else if (S.view === "major") v = viewMajor();
   else if (S.view === "inclusion") v = viewInclusion();
   else v = S.user ? viewHome() : viewLogin();
-  app.replaceChildren(v, h("p", { class: "small muted", style: "margin-top:40px" }, (S.user ? (CLOUD.on ? "☁ " + t("saveCloud") : t("saveLocal")) + " · " : "") + t("footer")));
+  app.replaceChildren(v, S.user && S.view === "home" ? h("div", { style: "margin-top:40px" }, fileTools(true)) : "", h("p", { class: "small muted", style: S.user && S.view === "home" ? "margin-top:8px" : "margin-top:40px" }, (S.user ? (CLOUD.on ? "☁ " + t("saveCloud") : t("saveLocal")) + " · " : "") + t("footer")));
 }
 
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { S.lang = b.dataset.lang; store.set("lang", S.lang); render(); }));
